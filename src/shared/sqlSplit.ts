@@ -102,6 +102,26 @@ export interface SqlToken {
 
 const CODE_TOKEN = /[\p{L}\p{N}_$@#]+|\S/gu
 
+/** Checks that formatting leaves SQL words, punctuation, quoted text and comments intact. */
+export function sameSqlTokens(before: string, after: string, rules: SplitRules): boolean {
+  const tokens = (sql: string): string[] => lex(sql, rules).flatMap(({ kind, start, end }, i, segments) => {
+    const text = sql.slice(start, end)
+    if (kind === 'code') return text.match(CODE_TOKEN) ?? []
+    if (kind === 'comment') return [text]
+
+    // A prefix such as MySQL's _utf8mb4 has to stay attached to its literal.
+    const attached = /[\p{L}\p{N}_$]/u.test(sql[start - 1] ?? '')
+    const previous = segments[i - 1]
+    // PostgreSQL concatenates string literals separated by a newline.
+    const joined = previous?.kind === 'code' && segments[i - 2]?.kind === 'quoted' &&
+      /^[\s]*\n[\s]*$/.test(sql.slice(previous.start, previous.end))
+    return [JSON.stringify([text, attached, joined])]
+  })
+  const original = tokens(before)
+  const formatted = tokens(after)
+  return original.length === formatted.length && original.every((token, i) => token === formatted[i])
+}
+
 function unquote(raw: string): string {
   const close = raw[0] === '[' ? ']' : raw[0]
   const inner = raw.length > 1 && raw.endsWith(close) ? raw.slice(1, -1) : raw.slice(1)

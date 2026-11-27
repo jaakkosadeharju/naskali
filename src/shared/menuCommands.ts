@@ -8,6 +8,6 @@ export type MenuCommand =
   | 'connect' | 'disconnect' | 'refresh-schema'
   | 'run-query' | 'cancel-query'
   | 'open-transaction' | 'commit-transaction' | 'rollback-transaction'
-  | 'toggle-line-comment' | 'toggle-block-comment'
+  | 'toggle-line-comment' | 'toggle-block-comment' | 'format-sql'
   | 'find-table' | 'toggle-inspector'
   | 'refresh-table-data'

@@ -720,7 +720,7 @@ export function App(): JSX.Element {
     setTabs((current) => current.map((tab) => tab.kind === 'query' && tab.savedQueryId === query.id
       ? { ...tab, savedQueryId: undefined } : tab))
   }
-  const toggleComment = (action: 'editor.action.commentLine' | 'editor.action.blockComment'): void => {
+  const runEditorAction = (action: 'editor.action.commentLine' | 'editor.action.blockComment' | 'format-sql'): void => {
     const editor = editors.current.get(activeTab.id)
     editor?.focus()
     void editor?.getAction(action)?.run()
@@ -739,8 +739,9 @@ export function App(): JSX.Element {
     'commit-transaction': canControlTransaction && activeTransaction && !activeTransaction.rollbackOnly
       ? () => void changeTransaction(activeTab, 'commit') : undefined,
     'rollback-transaction': canControlTransaction && activeTransaction ? () => void changeTransaction(activeTab, 'rollback') : undefined,
-    'toggle-line-comment': queryEditor ? () => toggleComment('editor.action.commentLine') : undefined,
-    'toggle-block-comment': queryEditor ? () => toggleComment('editor.action.blockComment') : undefined,
+    'toggle-line-comment': queryEditor ? () => runEditorAction('editor.action.commentLine') : undefined,
+    'toggle-block-comment': queryEditor ? () => runEditorAction('editor.action.blockComment') : undefined,
+    'format-sql': queryEditor ? () => runEditorAction('format-sql') : undefined,
     'find-table': workspaceReady && !designer && sqlToSave === null ? () => {
       if (paletteOpen) closePalette()
       else {

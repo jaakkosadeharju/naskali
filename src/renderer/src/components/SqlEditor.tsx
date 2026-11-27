@@ -1,6 +1,7 @@
 import Editor from '@monaco-editor/react'
 import { useEffect, useRef } from 'react'
 import { editorDriver, editorLanguage, monaco } from '../monacoSetup'
+import { formatSql } from '../sqlFormat'
 import { SPLIT_RULES, splitStatements, statementAt, statementAtOffset, type Statement } from '../../../shared/sqlSplit'
 
 type CodeEditor = monaco.editor.IStandaloneCodeEditor
@@ -27,6 +28,24 @@ export function sqlToRun(editor: CodeEditor, statementOnly = false): string | nu
   const deco = editor.createDecorationsCollection([{ range, options: { className: 'executed-range' } }])
   setTimeout(() => deco.clear(), 400)
   return model.getValueInRange(range).trim() || null
+}
+
+function formatEditorSql(editor: CodeEditor): void {
+  const model = editor.getModel()
+  if (!model) return
+  const selection = editor.getSelection()
+  const selected = selection && !selection.isEmpty() ? selection : null
+  const range = selected ?? model.getFullModelRange()
+  const start = model.getOffsetAt(range.getStartPosition())
+  const end = model.getOffsetAt(range.getEndPosition())
+  const text = formatSql(model.getValue(), editorDriver(), start, end).replace(/\r\n|\r|\n/g, model.getEOL())
+  if (text === model.getValueInRange(range)) return
+
+  editor.pushUndoStop()
+  editor.executeEdits('format-sql', [{ range, text }], ([edit]) => {
+    return selected ? [monaco.Selection.fromRange(edit.range, selected.getDirection())] : null
+  })
+  editor.pushUndoStop()
 }
 
 interface Props {
@@ -68,6 +87,13 @@ export function SqlEditor({ initialSql, selectOnMount, onChange, onMount, onRun,
       onChange={(value) => onChange(value ?? '')}
       onMount={(editor) => {
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => onRunRef.current())
+        editor.addAction({
+          id: 'format-sql',
+          label: 'Format SQL',
+          keybindings: [monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF],
+          contextMenuGroupId: 'modification',
+          run: formatEditorSql
+        })
         const range = selectOnMount && editor.getModel()?.getFullModelRange()
         if (range) editor.setSelection(range)
 
